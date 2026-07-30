@@ -1,0 +1,844 @@
+@import "tailwindcss";
+
+/*
+ * Colour tokens are declared `inline` on purpose: utilities then emit
+ * `var(--bd-*)` directly, which resolves against the custom properties that
+ * `layout.tsx` sets on <body> from `src/config/birthday.ts`. That keeps the
+ * TypeScript palette the single source of truth for both CSS and Phaser.
+ */
+@theme inline {
+  --color-bd-soft-pink: var(--bd-soft-pink);
+  --color-bd-peach: var(--bd-peach);
+  --color-bd-coral: var(--bd-coral);
+  --color-bd-warm-orange: var(--bd-warm-orange);
+  --color-bd-cream: var(--bd-cream);
+  --color-bd-deep-rose: var(--bd-deep-rose);
+  --color-bd-deep-orange: var(--bd-deep-orange);
+  --color-bd-warm-brown: var(--bd-warm-brown);
+
+  --font-sans: var(--font-nunito), ui-sans-serif, system-ui, -apple-system,
+    "Segoe UI", sans-serif;
+  --font-display: var(--font-baloo-2), "Trebuchet MS", ui-rounded, system-ui,
+    sans-serif;
+  --font-pixel: var(--font-press-start-2p), "Courier New", ui-monospace,
+    monospace;
+  --font-handwriting: var(--font-handlee), "Segoe Script", "Bradley Hand",
+    cursive;
+}
+
+html {
+  height: 100%;
+  -webkit-text-size-adjust: 100%;
+}
+
+/*
+ * The game fills the viewport and the page must never scroll. A fixed body is
+ * the only reliable way to also stop iOS Safari rubber-banding.
+ */
+body {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  overscroll-behavior: none;
+  touch-action: manipulation;
+  background-color: var(--bd-cream);
+  color: var(--bd-warm-brown);
+}
+
+/* ---------------------------------------------------------------- overlays */
+
+/* Warm pink/orange wash plus a vignette that settles the viewport edges. */
+.bd-vignette {
+  pointer-events: none;
+  background:
+    radial-gradient(
+      125% 95% at 50% 45%,
+      transparent 42%,
+      color-mix(in srgb, var(--bd-deep-rose) 18%, transparent) 100%
+    ),
+    linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--bd-coral) 12%, transparent) 0%,
+      transparent 38%,
+      color-mix(in srgb, var(--bd-warm-orange) 14%, transparent) 100%
+    );
+}
+
+/*
+ * Night mode. The palette swap already deepens every `bd-*` colour; this adds
+ * the moonlit wash on top. Kept light enough that the ground, holes, platforms
+ * and the cat all stay clearly readable.
+ */
+[data-theme-mode="night"] .bd-vignette {
+  background:
+    radial-gradient(
+      125% 95% at 50% 40%,
+      transparent 34%,
+      rgba(24, 16, 48, 0.42) 100%
+    ),
+    linear-gradient(
+      180deg,
+      rgba(46, 26, 82, 0.34) 0%,
+      rgba(30, 22, 60, 0.12) 42%,
+      color-mix(in srgb, var(--bd-warm-orange) 16%, transparent) 100%
+    );
+}
+
+/* Dialog scrims sit a little darker at night so cream surfaces still pop. */
+[data-theme-mode="night"] .bd-scrim {
+  background-color: rgba(20, 14, 40, 0.58);
+}
+
+.bd-shadow-card {
+  box-shadow: 0 26px 60px -24px
+    color-mix(in srgb, var(--bd-deep-rose) 55%, transparent);
+}
+
+.bd-shadow-button {
+  box-shadow: 0 14px 30px -12px
+    color-mix(in srgb, var(--bd-deep-rose) 80%, transparent);
+}
+
+.bd-shadow-control {
+  box-shadow: 0 12px 26px -14px
+    color-mix(in srgb, var(--bd-warm-brown) 70%, transparent);
+}
+
+/* Chunky inset rings read as a retro frame without hiding the game world. */
+.bd-pixel-frame {
+  box-shadow:
+    inset 0 0 0 2px color-mix(in srgb, var(--bd-soft-pink) 85%, white),
+    inset 0 0 0 5px color-mix(in srgb, white 80%, transparent);
+}
+
+/* ------------------------------------------------------------ decorations */
+
+.bd-cat-deco {
+  position: absolute;
+  height: auto;
+  pointer-events: none;
+  user-select: none;
+  will-change: transform;
+}
+
+.bd-sparkle {
+  pointer-events: none;
+  user-select: none;
+  animation: bd-twinkle 4s ease-in-out infinite;
+}
+
+/*
+ * Secondary decorations are dropped where the card needs the whole viewport:
+ * narrow phones, and short landscape screens.
+ */
+@media (max-width: 639px), (max-height: 620px) {
+  .bd-deco-secondary {
+    display: none;
+  }
+}
+
+.bd-anim-float {
+  animation: bd-float 7s ease-in-out infinite;
+}
+
+.bd-anim-sway {
+  animation: bd-sway 8.5s ease-in-out infinite;
+}
+
+.bd-anim-bob {
+  animation: bd-bob 6s ease-in-out infinite;
+}
+
+.bd-anim-breathe {
+  animation: bd-breathe 9s ease-in-out infinite;
+}
+
+@keyframes bd-float {
+  0%,
+  100% {
+    transform: translateY(0) rotate(-1.5deg);
+  }
+  50% {
+    transform: translateY(-10px) rotate(1.5deg);
+  }
+}
+
+@keyframes bd-sway {
+  0%,
+  100% {
+    transform: translateX(0) rotate(2deg);
+  }
+  50% {
+    transform: translateX(9px) rotate(-2deg);
+  }
+}
+
+@keyframes bd-bob {
+  0%,
+  100% {
+    transform: translateY(0) scale(1);
+  }
+  50% {
+    transform: translateY(-7px) scale(1.03);
+  }
+}
+
+@keyframes bd-breathe {
+  0%,
+  100% {
+    transform: translateY(0) scale(1);
+  }
+  50% {
+    transform: translateY(-4px) scale(1.02);
+  }
+}
+
+@keyframes bd-twinkle {
+  0%,
+  100% {
+    opacity: 0.35;
+    transform: scale(0.9);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.15);
+  }
+}
+
+/* ----------------------------------------------------------- game controls */
+
+/*
+ * Game controls must never scroll, select or zoom the page when pressed, which
+ * is what `touch-action: none` plus the fixed body prevents.
+ */
+.bd-touch-button {
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  box-shadow: 0 10px 22px -12px
+    color-mix(in srgb, var(--bd-warm-brown) 70%, transparent);
+}
+
+/* ------------------------------------------------------------------- quiz */
+
+/* Decorative only: the quiz cats must never intercept a tap meant for an option. */
+.bd-quiz-cat {
+  pointer-events: none;
+  user-select: none;
+}
+
+.bd-quiz-option {
+  box-shadow: 0 6px 14px -10px
+    color-mix(in srgb, var(--bd-warm-brown) 60%, transparent);
+}
+
+/* Each question fades in; the blanket reduced-motion rule below disables it. */
+.bd-quiz-step {
+  animation: bd-quiz-enter 320ms ease-out both;
+}
+
+@keyframes bd-quiz-enter {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* Chasing the "No" button must not select text or scroll the page. */
+.bd-escape-field {
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* The evasive "No" button. Its slots are set inline; this is only the polish. */
+.bd-no-button {
+  transition:
+    left 220ms cubic-bezier(0.34, 1.56, 0.64, 1),
+    top 220ms cubic-bezier(0.34, 1.56, 0.64, 1);
+  box-shadow: 0 8px 18px -10px
+    color-mix(in srgb, var(--bd-coral) 80%, transparent);
+}
+
+/* -------------------------------------------------------- sliding puzzle */
+
+.bd-puzzle-choice {
+  box-shadow: 0 6px 14px -10px
+    color-mix(in srgb, var(--bd-warm-brown) 60%, transparent);
+}
+
+.bd-puzzle-choice:has(:focus-visible) {
+  outline: 4px solid var(--bd-warm-brown);
+  outline-offset: 2px;
+}
+
+.bd-puzzle-preview,
+.bd-puzzle-board {
+  aspect-ratio: 4 / 3;
+}
+
+/*
+ * The board sizes itself off whichever axis runs out first — the dialog's own
+ * width, or the viewport height minus room for the header, stats and controls
+ * around it — so Hard scales down instead of overflowing on a short or narrow
+ * screen, while the 4:3 ratio always holds.
+ */
+.bd-puzzle-board {
+  width: min(100%, 34rem, calc(48svh * 4 / 3));
+}
+
+.bd-puzzle-tile {
+  background-repeat: no-repeat;
+  transition: transform 130ms ease-out;
+  /* No visible seams: each tile is a slice of one continuous background. */
+  outline: 1px solid color-mix(in srgb, var(--bd-cream) 60%, transparent);
+  outline-offset: -0.5px;
+}
+
+.bd-puzzle-tile:disabled {
+  cursor: default;
+}
+
+.bd-puzzle-tile-movable:hover {
+  filter: brightness(1.06);
+}
+
+.bd-puzzle-tile:focus-visible {
+  z-index: 1;
+  outline: 3px solid var(--bd-warm-brown);
+  outline-offset: -3px;
+}
+
+/* The gap: keeps the grid, shows no image, reads as intentionally empty. */
+.bd-puzzle-empty {
+  background-image: repeating-linear-gradient(
+    45deg,
+    color-mix(in srgb, var(--bd-soft-pink) 35%, transparent) 0 8px,
+    transparent 8px 16px
+  );
+}
+
+.bd-puzzle-reveal {
+  animation: bd-puzzle-reveal-in 500ms ease-out both;
+}
+
+.bd-puzzle-celebrate {
+  animation: bd-puzzle-celebrate 900ms ease-out both;
+}
+
+@keyframes bd-puzzle-reveal-in {
+  from {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes bd-puzzle-celebrate {
+  0% {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+  35% {
+    opacity: 1;
+    transform: scale(1.15);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.3);
+  }
+}
+
+.bd-puzzle-action {
+  box-shadow: 0 6px 14px -10px
+    color-mix(in srgb, var(--bd-warm-brown) 55%, transparent);
+}
+
+/* ------------------------------------------------------------- tutorials */
+
+/*
+ * The cute keyboard-key chip used by the controls tutorial. Styled like a
+ * small physical key: a flat top face and a thin "step" shadow underneath.
+ */
+.bd-tutorial-key {
+  display: inline-flex;
+  min-width: 1.85rem;
+  height: 1.85rem;
+  align-items: center;
+  justify-content: center;
+  padding: 0 0.4rem;
+  border-radius: 0.5rem;
+  border: 2px solid var(--bd-soft-pink);
+  background: linear-gradient(
+    180deg,
+    white,
+    color-mix(in srgb, var(--bd-peach) 40%, white)
+  );
+  box-shadow:
+    0 2px 0 0 var(--bd-coral),
+    0 5px 8px -4px color-mix(in srgb, var(--bd-warm-brown) 45%, transparent);
+  font-family: var(--font-pixel);
+  font-size: 0.6rem;
+  line-height: 1;
+  color: var(--bd-deep-rose);
+}
+
+/* Larger, rounder touch-control glyphs — a finger tap, not a keystroke. */
+.bd-tutorial-key-touch {
+  min-width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 1.1rem;
+  font-size: 1.1rem;
+}
+
+/*
+ * The puzzle tutorial's tiny worked example: a movable tile, an arrow, and the
+ * empty slot it can slide into. Pure CSS, matching the real board's own
+ * "movable tile" and "empty gap" treatment so the example reads as a preview
+ * of the real thing rather than a separate illustration.
+ */
+.bd-puzzle-tutorial-tile {
+  width: 3rem;
+  height: 3rem;
+  border-radius: 0.85rem;
+  border: 2px solid var(--bd-soft-pink);
+}
+
+.bd-puzzle-tutorial-tile-movable {
+  background: linear-gradient(135deg, var(--bd-soft-pink), var(--bd-peach));
+  border-color: var(--bd-coral);
+  box-shadow: 0 6px 14px -10px
+    color-mix(in srgb, var(--bd-warm-brown) 55%, transparent);
+}
+
+.bd-puzzle-tutorial-tile-empty {
+  display: grid;
+  place-items: center;
+  background-image: repeating-linear-gradient(
+    45deg,
+    color-mix(in srgb, var(--bd-soft-pink) 35%, transparent) 0 8px,
+    transparent 8px 16px
+  );
+}
+
+.bd-puzzle-tutorial-arrow {
+  font-size: 1.4rem;
+  line-height: 1;
+  color: var(--bd-deep-rose);
+  animation: bd-puzzle-tutorial-nudge 1.1s ease-in-out infinite;
+}
+
+@keyframes bd-puzzle-tutorial-nudge {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  50% {
+    transform: translateX(4px);
+  }
+}
+
+/* --------------------------------------------------- final notebook letter */
+
+/* Holds the gift, the paper and the buttons at a comfortable reading width. */
+.bd-final-letter {
+  width: min(100%, 820px);
+}
+
+/*
+ * The paper is drawn entirely in CSS — no screenshot, no image asset. The rule
+ * spacing is one variable so the text line-height can be locked to it, which is
+ * what makes the handwriting sit *on* the lines rather than drift between them.
+ */
+.bd-notebook {
+  --bd-rule: 32px;
+  --bd-hole-strip: 46px;
+  --bd-margin-x: 66px;
+
+  position: relative;
+  width: min(92vw, 780px);
+  height: min(72dvh, 620px);
+  overflow: hidden;
+  border-radius: 14px;
+  background-color: #fffdf6;
+  /* Warm paper tint, then the repeating blue writing rules on top of it. */
+  background-image:
+    radial-gradient(
+      120% 90% at 50% 0%,
+      color-mix(in srgb, var(--bd-peach) 22%, transparent) 0%,
+      transparent 60%
+    ),
+    repeating-linear-gradient(
+      to bottom,
+      transparent 0,
+      transparent calc(var(--bd-rule) - 1px),
+      rgba(122, 162, 214, 0.42) calc(var(--bd-rule) - 1px),
+      rgba(122, 162, 214, 0.42) var(--bd-rule)
+    );
+  /* Nudged so the first rule lands under the first line of text. */
+  background-position:
+    0 0,
+    0 18px;
+  box-shadow:
+    0 26px 60px -24px color-mix(in srgb, var(--bd-warm-brown) 65%, transparent),
+    0 2px 0 0 rgba(255, 255, 255, 0.6) inset;
+  animation: bd-notebook-enter 620ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Punched holes down the left edge. */
+.bd-notebook-holes {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: var(--bd-hole-strip);
+  background-image: radial-gradient(
+    circle at 50% 50%,
+    rgba(120, 96, 84, 0.22) 0 6px,
+    rgba(120, 96, 84, 0.06) 6px 7px,
+    transparent 7px
+  );
+  background-size: 100% 74px;
+  background-position: 0 26px;
+  background-repeat: repeat-y;
+}
+
+/* The red margin rule. */
+.bd-notebook-margin {
+  position: absolute;
+  inset: 0 auto 0 var(--bd-margin-x);
+  width: 2px;
+  background-color: color-mix(in srgb, var(--bd-deep-rose) 55%, transparent);
+}
+
+.bd-notebook-content {
+  position: relative;
+  height: 100%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 18px calc(var(--bd-rule) * 0.75) 28px calc(var(--bd-margin-x) + 18px);
+  text-align: left;
+  font-family: var(--font-handwriting), "Segoe Script", "Bradley Hand", cursive;
+  /* Locked to the rule spacing so every line rides a blue line. */
+  font-size: 19px;
+  line-height: var(--bd-rule);
+  color: #35435f;
+}
+
+.bd-notebook-heading {
+  font-size: 25px;
+  line-height: calc(var(--bd-rule) * 2);
+  font-weight: 700;
+  color: var(--bd-deep-rose);
+}
+
+/* Paragraph gaps stay whole multiples of the rule, so nothing drifts. */
+.bd-notebook-line + .bd-notebook-line,
+.bd-notebook-heading + .bd-notebook-line {
+  margin-top: var(--bd-rule);
+}
+
+.bd-notebook-caret {
+  display: inline-block;
+  width: 2px;
+  height: 1em;
+  margin-left: 2px;
+  vertical-align: text-bottom;
+  background-color: var(--bd-deep-rose);
+  animation: bd-caret-blink 900ms steps(2, start) infinite;
+}
+
+@keyframes bd-caret-blink {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes bd-notebook-enter {
+  from {
+    opacity: 0;
+    transform: translateY(-30px) rotate(-2.4deg) scale(0.94);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* A narrow phone cannot spare 46px of holes; shrink the whole left gutter. */
+@media (max-width: 520px) {
+  .bd-notebook {
+    --bd-rule: 30px;
+    --bd-hole-strip: 26px;
+    --bd-margin-x: 38px;
+    height: min(64dvh, 520px);
+  }
+
+  .bd-notebook-content {
+    font-size: 17px;
+    padding-left: calc(var(--bd-margin-x) + 12px);
+  }
+
+  .bd-notebook-heading {
+    font-size: 22px;
+  }
+}
+
+/* Short landscape: give the paper less height so the buttons stay reachable. */
+@media (max-height: 560px) {
+  .bd-notebook {
+    height: min(58dvh, 360px);
+  }
+}
+
+/* ------------------------------------------------------------------- gift */
+
+.bd-gift-frame {
+  position: relative;
+  /* Above the balloon layer that frames the paper. */
+  z-index: 30;
+  width: clamp(88px, 16vw, 132px);
+  aspect-ratio: 1 / 1;
+  margin-bottom: 6px;
+  pointer-events: none;
+  filter: drop-shadow(
+    0 10px 18px color-mix(in srgb, var(--bd-deep-rose) 40%, transparent)
+  );
+  animation: bd-gift-enter 520ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.bd-gift-image {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  user-select: none;
+}
+
+.bd-gift-fallback {
+  width: clamp(72px, 13vw, 108px);
+}
+
+/* CSS stand-in when there is no stored gift answer, or the file is missing. */
+.bd-gift-heart {
+  position: relative;
+  width: 46%;
+  aspect-ratio: 1 / 1;
+  background-color: var(--bd-deep-rose);
+  rotate: -45deg;
+  border-radius: 0 0 6% 0;
+}
+
+.bd-gift-heart::before,
+.bd-gift-heart::after {
+  content: "";
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  background-color: inherit;
+}
+
+.bd-gift-heart::before {
+  top: -50%;
+  left: 0;
+}
+
+.bd-gift-heart::after {
+  top: 0;
+  right: -50%;
+}
+
+@keyframes bd-gift-enter {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.7);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* --------------------------------------------------------------- balloons */
+
+/*
+ * Balloons sit in the margins beside the paper and *behind* it, so however
+ * narrow the viewport gets they can never cover a paragraph or a button.
+ * Percentage insets plus clamped widths keep them from causing overflow.
+ */
+.bd-balloon {
+  position: absolute;
+  height: auto;
+  pointer-events: none;
+  user-select: none;
+  will-change: transform;
+}
+
+.bd-balloon-drift {
+  animation: bd-balloon-drift 9s ease-in-out infinite;
+}
+
+.bd-balloon-sway {
+  animation: bd-balloon-sway 11s ease-in-out infinite;
+}
+
+@keyframes bd-balloon-drift {
+  0%,
+  100% {
+    transform: translateY(0) rotate(-3deg);
+  }
+  50% {
+    transform: translateY(-22px) rotate(3deg);
+  }
+}
+
+@keyframes bd-balloon-sway {
+  0%,
+  100% {
+    transform: translate(0, -6px) rotate(4deg);
+  }
+  50% {
+    transform: translate(14px, -20px) rotate(-4deg);
+  }
+}
+
+/* ------------------------------------------------------- letter PNG export */
+
+/*
+ * Applied to the capture node only while `html-to-image` renders it, then
+ * removed. The paper grows to its full content height so every paragraph lands
+ * in the image, the scrollbar and shadow go away, and the dark page backdrop is
+ * replaced by warm paper tone.
+ */
+.bd-exporting {
+  background-color: #fff7ec;
+  padding: 26px 22px;
+  border-radius: 20px;
+}
+
+.bd-exporting .bd-notebook {
+  height: auto;
+  max-height: none;
+  box-shadow: none;
+  animation: none;
+}
+
+.bd-exporting .bd-notebook-content {
+  height: auto;
+  max-height: none;
+  overflow: visible;
+}
+
+/* No focus rings or carets in a saved keepsake. */
+.bd-exporting *:focus,
+.bd-exporting *:focus-visible {
+  outline: none !important;
+}
+
+.bd-exporting .bd-notebook-caret {
+  display: none;
+}
+
+/* ----------------------------------------------------------- celebration */
+
+.bd-celebration-ribbon,
+.bd-celebration-heart {
+  position: absolute;
+  top: -8%;
+  pointer-events: none;
+  user-select: none;
+}
+
+.bd-celebration-ribbon {
+  width: 8px;
+  height: 16px;
+  border-radius: 2px;
+  animation-name: bd-confetti-fall;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+}
+
+.bd-celebration-heart {
+  font-size: 18px;
+  line-height: 1;
+  animation-name: bd-confetti-fall;
+  animation-timing-function: ease-in;
+  animation-iteration-count: infinite;
+}
+
+@keyframes bd-confetti-fall {
+  from {
+    opacity: 0;
+    transform: translateY(0) rotate(0deg);
+  }
+  12% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+    transform: translateY(105dvh) rotate(420deg);
+  }
+}
+
+/*
+ * Falling confetti is pure decoration and reads as noise when motion is
+ * unwanted, so the layer is removed outright rather than frozen mid-air.
+ */
+@media (prefers-reduced-motion: reduce) {
+  .bd-celebration {
+    display: none;
+  }
+}
+
+/* ------------------------------------------------- short-viewport card fit */
+
+/*
+ * Mobile landscape leaves very little height. Compacting the card here is what
+ * keeps it fully visible without ever introducing page scrolling.
+ */
+@media (max-height: 620px) {
+  .bd-card {
+    padding-top: 1.25rem;
+    padding-bottom: 1.25rem;
+  }
+
+  .bd-card-title {
+    margin-top: 0.75rem;
+    font-size: 1.75rem;
+    line-height: 1.15;
+  }
+
+  .bd-card-message {
+    margin-top: 0.625rem;
+    font-size: 0.8125rem;
+    line-height: 1.45;
+  }
+
+  .bd-card-button {
+    margin-top: 1.125rem;
+    min-height: 3rem;
+  }
+
+  .bd-card-hint {
+    margin-top: 0.625rem;
+  }
+}
+
+/* --------------------------------------------------------- reduced motion */
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
