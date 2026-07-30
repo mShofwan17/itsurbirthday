@@ -22,6 +22,17 @@ type FinalBirthdayExperienceProps = {
   quizResult: BirthdayQuizResult | null;
   /** Clears all saved progress and returns to the welcome screen. */
   onReplay: () => void;
+  /**
+   * Whether the finish song has finished. Until it has, the open button is
+   * greyed out and inert, so the letter never cuts the celebration short.
+   */
+  canOpenLetter: boolean;
+  /**
+   * Seconds still to wait, shown on the locked button. `null` when the wait has
+   * no known length, in which case only the wording is shown — better than a
+   * countdown that might never move.
+   */
+  waitingSeconds: number | null;
 };
 
 /**
@@ -34,11 +45,15 @@ type FinalBirthdayExperienceProps = {
 export function FinalBirthdayExperience({
   quizResult,
   onReplay,
+  canOpenLetter,
+  waitingSeconds,
 }: FinalBirthdayExperienceProps) {
   const letter = birthdayConfig.finalLetter;
   const prefersReducedMotion = usePrefersReducedMotion();
 
   const [stage, setStage] = useState<FinalStage>("introduction");
+
+  const waitingHintId = "birthday-letter-waiting-hint";
 
   const containerRef = useRef<HTMLDivElement>(null);
   const openButtonRef = useRef<HTMLButtonElement>(null);
@@ -96,12 +111,48 @@ export function FinalBirthdayExperience({
               <button
                 ref={openButtonRef}
                 type="button"
-                onClick={() => setStage("letter")}
-                className="bd-card-button bd-shadow-button mt-6 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-linear-to-r from-bd-deep-rose to-bd-deep-orange px-7 font-pixel text-[0.6rem] leading-none text-white transition duration-200 hover:-translate-y-0.5 hover:brightness-110 focus-visible:outline-4 focus-visible:outline-offset-[3px] focus-visible:outline-bd-warm-brown active:translate-y-0 sm:w-auto"
+                // `aria-disabled` rather than `disabled`: a disabled button
+                // cannot take focus, and this one is the focus target when the
+                // stage opens. The click is guarded instead, so it is inert
+                // either way — including via Enter or Space.
+                aria-disabled={!canOpenLetter}
+                aria-describedby={
+                  canOpenLetter ? undefined : waitingHintId
+                }
+                onClick={() => {
+                  if (!canOpenLetter) {
+                    return;
+                  }
+                  setStage("letter");
+                }}
+                className={`bd-card-button mt-6 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl px-7 font-pixel text-[0.6rem] leading-none transition duration-200 focus-visible:outline-4 focus-visible:outline-offset-[3px] focus-visible:outline-bd-warm-brown sm:w-auto ${
+                  canOpenLetter
+                    ? "bd-shadow-button bg-linear-to-r from-bd-deep-rose to-bd-deep-orange text-white hover:-translate-y-0.5 hover:brightness-110 active:translate-y-0"
+                    : "cursor-not-allowed bg-neutral-300 text-neutral-500"
+                }`}
               >
-                <span aria-hidden="true">💌</span>
+                <span aria-hidden="true">{canOpenLetter ? "💌" : "🎵"}</span>
                 {letter.introButtonLabel}
+                {!canOpenLetter && waitingSeconds !== null && (
+                  // Hidden from assistive tech: it changes every second, and the
+                  // hint below already carries the same meaning in words.
+                  <span
+                    aria-hidden="true"
+                    className="ml-1 rounded-md bg-neutral-400/40 px-1.5 py-0.5 tabular-nums"
+                  >
+                    {waitingSeconds}s
+                  </span>
+                )}
               </button>
+
+              {!canOpenLetter && (
+                <p
+                  id={waitingHintId}
+                  className="mt-3 text-xs font-semibold text-bd-warm-brown/80"
+                >
+                  {letter.introWaitingHint}
+                </p>
+              )}
             </div>
           </div>
         ) : (

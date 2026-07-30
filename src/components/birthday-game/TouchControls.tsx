@@ -1,6 +1,7 @@
 import { useCallback } from "react";
 import type { PointerEvent, ReactNode } from "react";
 
+import { birthdayConfig } from "@/config/birthday";
 import type { GameBridge, VirtualInputKey } from "@/game/bridge";
 
 type HoldButtonProps = {
@@ -56,10 +57,19 @@ type TouchControlsProps = {
   bridge: GameBridge;
   /** Presses are ignored while a dialog owns the screen. */
   disabled: boolean;
+  /** Shown only while the final timing-ring sequence is up. */
+  showAction: boolean;
 };
 
-/** Walk controls bottom-left, jump bottom-right, both clear of the safe areas. */
-export function TouchControls({ bridge, disabled }: TouchControlsProps) {
+/**
+ * Walk controls bottom-left; jump, duck and (while the timing ring is up) the
+ * action button bottom-right, all clear of the safe areas.
+ */
+export function TouchControls({
+  bridge,
+  disabled,
+  showAction,
+}: TouchControlsProps) {
   if (disabled) {
     return null;
   }
@@ -75,7 +85,20 @@ export function TouchControls({ bridge, disabled }: TouchControlsProps) {
         </HoldButton>
       </div>
 
-      <div className="pointer-events-auto">
+      <div className="pointer-events-auto flex items-end gap-3">
+        {showAction && (
+          <HoldButton
+            label={birthdayConfig.boss.touchActionLabel}
+            bridge={bridge}
+            input="action"
+            className="size-16 border-bd-deep-rose text-lg"
+          >
+            F
+          </HoldButton>
+        )}
+        <HoldButton label="Duck" bridge={bridge} input="duck">
+          ▼
+        </HoldButton>
         <HoldButton
           label="Jump"
           bridge={bridge}
