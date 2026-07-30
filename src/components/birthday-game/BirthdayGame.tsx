@@ -14,6 +14,7 @@ import type { CSSProperties } from "react";
 import type { BirthdayUiPalette } from "@/config/birthday";
 import { birthdayConfig } from "@/config/birthday";
 import { GameBridge } from "@/game/bridge";
+import type { TimingAttempt } from "@/game/bridge";
 import { CHECKPOINT_1_INDEX, CHECKPOINT_2_INDEX } from "@/game/level";
 import { useBirthdayAudio } from "@/hooks/useBirthdayAudio";
 import type { BirthdayAudioPhase } from "@/hooks/useBirthdayAudio";
@@ -467,6 +468,15 @@ export function BirthdayGame() {
   const music = useBirthdayAudio(toAudioPhase(state.phase));
 
   const [introMounted, setIntroMounted] = useState(true);
+  /**
+   * Driven by the scene while the final timing challenge is up. `attempt` is
+   * which of the two goes is running, which is what switches the prompt over to
+   * "Last Chance!" — the sequence itself stays entirely in the scene.
+   */
+  const [bossRing, setBossRing] = useState<{
+    active: boolean;
+    attempt: TimingAttempt;
+  }>({ active: false, attempt: 1 });
   const introVisible =
     state.phase === "welcome" || state.phase === "confirming";
 
@@ -559,6 +569,11 @@ export function BirthdayGame() {
     }
   }, [state.puzzleProgress]);
 
+  // Destructured so the effect below depends on this alone — `playBoom` is
+  // stable across renders, unlike the `music` object it lives on, which is
+  // re-created on every phase-driven `isPlaying`/`isAvailable` change.
+  const { playBoom } = music;
+
   useEffect(
     () =>
       bridge.subscribe((event) => {
@@ -572,9 +587,15 @@ export function BirthdayGame() {
           case "death":
             dispatch({ type: "death", quip: pickQuip() });
             break;
+          case "boss-ring":
+            setBossRing({ active: event.active, attempt: event.attempt });
+            break;
+          case "boss-success":
+            playBoom();
+            break;
         }
       }),
-    [bridge],
+    [bridge, playBoom],
   );
 
   const handleStart = useCallback(() => {
@@ -641,6 +662,11 @@ export function BirthdayGame() {
    */
   const handleResetProgress = useCallback(() => {
     resetGameProgress();
+    // Cleared *before* the level restart, not by the effect that follows it: the
+    // scene picks its respawn point from the completed checkpoints it currently
+    // knows about, so a stale set here would drop a full reset at Checkpoint 2
+    // instead of back at the start.
+    bridge.setCompletedCheckpoints([]);
     bridge.restartLevel();
     dispatch({ type: "reset-progress" });
     setIntroMounted(true);
@@ -720,6 +746,11 @@ export function BirthdayGame() {
           quizResult={state.quizResult}
           // "Mainkan Lagi" is now a complete fresh start, not a level replay.
           onReplay={handleResetProgress}
+          // The letter waits for finish.mp3 to play out. This is also true when
+          // the sting cannot play at all, so a missing or blocked file never
+          // leaves the letter unreachable.
+          canOpenLetter={music.isFinishComplete}
+          waitingSeconds={music.finishRemainingSeconds}
         />
       )}
 
@@ -732,13 +763,45 @@ export function BirthdayGame() {
         aria-live="polite"
         className="pointer-events-none absolute inset-x-0 top-16 z-40 flex justify-center px-3"
       >
-        {state.phase === "playing" && (
+        {state.phase === "playing" && !bossRing.active && (
           <p className="bd-shadow-control flex items-center gap-2 rounded-xl border-2 border-bd-soft-pink bg-white/85 px-3 py-2 text-center text-xs font-semibold text-bd-warm-brown backdrop-blur-sm sm:px-4 sm:text-sm">
             <span aria-hidden="true" className="text-bd-deep-rose">
               ✦
             </span>
             {birthdayConfig.startedStatusText}
           </p>
+        )}
+
+        {state.phase === "playing" && bossRing.active && (
+          <div
+            className={`bd-shadow-control flex flex-col items-center gap-0.5 rounded-xl border-2 bg-white/90 px-3 py-2 text-center backdrop-blur-sm sm:px-4 ${
+              bossRing.attempt === 2
+                ? "border-bd-deep-rose"
+                : "border-bd-coral"
+            }`}
+          >
+            <p
+              className={`flex items-center gap-2 font-bold text-bd-deep-rose ${
+                // The last chance is louder than the first prompt, so it is
+                // obvious the stakes just changed.
+                bossRing.attempt === 2
+                  ? "text-sm sm:text-base"
+                  : "text-xs sm:text-sm"
+              }`}
+            >
+              <span aria-hidden="true">
+                {bossRing.attempt === 2 ? "⚠" : "⏱"}
+              </span>
+              {bossRing.attempt === 2
+                ? birthdayConfig.boss.lastChanceTitle
+                : birthdayConfig.boss.firstAttemptTitle}
+            </p>
+            <p className="text-[0.7rem] font-semibold text-bd-warm-brown sm:text-xs">
+              {bossRing.attempt === 2
+                ? birthdayConfig.boss.lastChanceInstruction
+                : birthdayConfig.boss.firstAttemptInstruction}
+            </p>
+          </div>
         )}
       </div>
 
@@ -750,7 +813,11 @@ export function BirthdayGame() {
       )}
 
       {isTouchDevice && !introMounted && (
-        <TouchControls bridge={bridge} disabled={state.phase !== "playing"} />
+        <TouchControls
+          bridge={bridge}
+          disabled={state.phase !== "playing"}
+          showAction={bossRing.active}
+        />
       )}
     </main>
   );

@@ -95,6 +95,18 @@ export const birthdayAssets = {
   flagSheet: "/assets/birthday/generated/flag-sheet.png",
 
   /**
+   * 480x480 GIF, artwork filling most of the frame. Phaser has no built-in
+   * animated-GIF playback, so this loads as a single still frame — motion
+   * across the screen is what reads as "flying", the same trade-off the ground
+   * and standby art already make.
+   *
+   * Its measured content bounds live in `BAT_ART` (`src/game/level.ts`), which
+   * is what every bat size and lane is positioned against — so swapping this
+   * path for a differently-padded image means re-measuring that too.
+   */
+  batFly: "/assets/birthday/bat.gif",
+
+  /**
    * The four audio files behind `useBirthdayAudio`. All verified present under
    * `public/assets/birthday/` as `.mp3`.
    */
@@ -102,10 +114,12 @@ export const birthdayAssets = {
   idleMusic: "/assets/birthday/cat-music-background.mp3",
   /** ~4 min loop. The whole platformer session. */
   gameplayMusic: "/assets/birthday/ngcmlfy.mp3",
-  /** ~5.5 s one-shot. Falling into a hole / game over. */
+  /** ~5.5 s one-shot. Falling into a hole, or any enemy collision. */
   failureSound: "/assets/birthday/failure.mp3",
   /** ~5.1 s one-shot. Reaching the finish line. */
   finishSound: "/assets/birthday/finish.mp3",
+  /** One-shot. The timing-ring wall crashing into the three ambush bats. */
+  bossCrashSound: "/assets/birthday/boom.mp3",
 } as const;
 
 /**
@@ -320,6 +334,8 @@ export const birthdayConfig = {
     gameplayDuckVolume: 0.06,
     failureVolume: 0.5,
     finishVolume: 0.45,
+    /** The timing-ring success boom — a short, punchy one-shot. */
+    bossCrashVolume: 0.55,
     /** Within the suggested 250–600 ms range for every fade below. */
     fadeMs: 350,
   },
@@ -351,12 +367,14 @@ export const birthdayConfig = {
       { keys: ["←", "A"], label: "Bergerak ke kiri" },
       { keys: ["→", "D"], label: "Bergerak ke kanan" },
       { keys: ["↑", "W", "Space"], label: "Melompat" },
+      { keys: ["↓", "S"], label: "Merunduk" },
     ],
     touchLegend: "Kontrol sentuh",
     touchControls: [
       { glyph: "←", label: "Bergerak ke kiri" },
       { glyph: "→", label: "Bergerak ke kanan" },
       { glyph: "▲", label: "Melompat" },
+      { glyph: "▼", label: "Merunduk" },
     ],
     supportingText:
       "Arahkan si kucing sampai ke garis finish dan selesaikan tantangan di setiap checkpoint.",
@@ -513,6 +531,12 @@ export const birthdayConfig = {
     introMessage:
       "Kamu berhasil melewati semua tantangan dan akhirnya sampai di garis akhir.",
     introButtonLabel: "Buka Pesan untukmu",
+    /**
+     * Shown while the finish song is still playing, with the open button greyed
+     * out — so a disabled button always explains itself rather than just looking
+     * broken.
+     */
+    introWaitingHint: "Dengarkan lagunya sampai selesai dulu, ya...",
 
     /** Accessible name for the letter dialog. */
     dialogLabel: "Pesan ulang tahun",
@@ -651,10 +675,60 @@ export const birthdayConfig = {
     moveSpeed: 230,
     jumpVelocity: -560,
     gravity: 1400,
-    /** On-screen height of the cat; drives the scale of both cat textures. */
-    characterHeight: 98,
+    /**
+     * On-screen height of the cat; drives the scale of both cat textures, so
+     * idle, walking, jumping, ducking, dead and respawn all share it. Trimmed
+     * from 98 so the cat sits in proportion to the ground, bats and route —
+     * `PLAYER_BODY` in `src/game/level.ts` was scaled to match.
+     */
+    characterHeight: 84,
     /** Starting spot, near the bottom-left of the level. */
     startX: 120,
+    /** Every bat's constant leftward speed. */
+    batSpeed: 170,
+  },
+
+  /**
+   * The final three-bat timing-ring sequence, past Checkpoint 2's puzzle. All
+   * player-facing text is Bahasa Indonesia, matching the rest of the game.
+   */
+  boss: {
+    /** First attempt: normal difficulty. */
+    firstAttemptTitle: "Tekan F",
+    firstAttemptInstruction: "Tekan F tepat saat lingkaran menyatu!",
+    /** Second attempt: the same challenge, slower and far more forgiving. */
+    lastChanceTitle: "Last Chance!",
+    lastChanceInstruction: "Tekan F saat lingkaran bertemu",
+    /** Accessible name for the on-screen equivalent of the F key. */
+    touchActionLabel: "Tekan F",
+    /** How much slower the cat moves while the encounter is running. */
+    slowMoveMultiplier: 0.35,
+    /**
+     * Lead-in before a ring starts shrinking. Presses during it are ignored, so
+     * the window cannot be won by mashing F before it opens — and the second
+     * attempt gets a longer beat, which is what "Last Chance!" is read during.
+     */
+    ringDelayMs: 380,
+    lastChancePauseMs: 620,
+    ring: {
+      /** Where the shrinking ring starts. */
+      startRadius: 92,
+      /** The fixed ring the shrinking one has to land inside. */
+      targetRadius: 46,
+      /** Where the shrinking ring would end if never pressed. */
+      endRadius: 8,
+      /**
+       * One entry per attempt. `tolerance` is a fraction of the whole radius
+       * sweep (`startRadius - endRadius`, so 84px), which makes the two windows
+       * directly comparable: attempt 1 allows ±6.7px — about a 112ms window at
+       * its speed — and attempt 2 allows ±13.4px over a longer sweep, roughly
+       * 350ms. So the second chance is a little over three times as forgiving.
+       */
+      attempts: [
+        { durationMs: 1400, tolerance: 0.08 },
+        { durationMs: 2200, tolerance: 0.16 },
+      ],
+    },
   },
 
   /**

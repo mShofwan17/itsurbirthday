@@ -9,10 +9,25 @@ import { DEFAULT_THEME_MODE } from "@/lib/themeStorage";
  * other's internals, so the scene can be rewritten without touching the UI.
  */
 
+/** The player gets two goes at the final timing ring. */
+export type TimingAttempt = 1 | 2;
+
 export type GameEvent =
   | { readonly kind: "checkpoint"; readonly index: number }
   | { readonly kind: "finish" }
-  | { readonly kind: "death" };
+  | { readonly kind: "death" }
+  /**
+   * The final three-bat timing challenge opening or closing. `attempt` is which
+   * of the two goes is running, so the UI can switch to its "Last Chance!"
+   * wording without tracking the sequence itself.
+   */
+  | {
+      readonly kind: "boss-ring";
+      readonly active: boolean;
+      readonly attempt: TimingAttempt;
+    }
+  /** Fired once, exactly when the timing-ring press succeeds. */
+  | { readonly kind: "boss-success" };
 
 export type GameEventListener = (event: GameEvent) => void;
 
@@ -21,6 +36,9 @@ export type VirtualInput = {
   left: boolean;
   right: boolean;
   jump: boolean;
+  duck: boolean;
+  /** The timing-ring press — "F" on keyboard, a dedicated button on touch. */
+  action: boolean;
 };
 
 export type VirtualInputKey = keyof VirtualInput;
@@ -47,6 +65,8 @@ export class GameBridge {
     left: false,
     right: false,
     jump: false,
+    duck: false,
+    action: false,
   };
 
   private controller: SceneController | null = null;
@@ -125,5 +145,7 @@ export class GameBridge {
     this.virtualInput.left = false;
     this.virtualInput.right = false;
     this.virtualInput.jump = false;
+    this.virtualInput.duck = false;
+    this.virtualInput.action = false;
   }
 }
